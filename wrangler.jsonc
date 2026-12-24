@@ -1,9 +1,27 @@
+
 {
-  "name": "fbc-mcallen-live-translator",
+  "name": "fbc-mcallen-live-translator2",
   "main": "src/worker.mjs",
   "compatibility_date": "2026-12-24",
   "workers_dev": true,
-  "assets": {"directory": "./public", "binding": "ASSETS", "run_worker_first": true},
-  "durable_objects": {"bindings": [{"name":"ROOM","class_name":"BroadcastRoom"}]},
-  "migrations": [{"tag":"v1","new_sqlite_classes":["BroadcastRoom"]}]
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOM",
+        "class_name": "BroadcastRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["BroadcastRoom"]
+    }
+  ]
 }
