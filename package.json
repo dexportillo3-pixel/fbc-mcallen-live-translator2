@@ -1,0 +1,1 @@
+{"name":"fbc-mcallen-live-translator","version":"1.0.0","private":true,"type":"module","scripts":{"deploy":"wrangler deploy","dev":"wrangler dev","check":"node --check src/worker.mjs && node --check public/client.js && node --check public/capture.js"},"devDependencies":{"wrangler":"^4.92.0"}}
