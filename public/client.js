@@ -1,14 +1,12 @@
 'use strict';
-const $=id=>document.getElementById(id),isHost=/^\/studio\/?$/.test(location.pathname);let token=null;
+const $=id=>document.getElementById(id),studioHost='broadcast.fbcmcallentranslate.win',listenerHost='fbcmcallentranslate.win',isHost=location.hostname===studioHost||(location.hostname!==listenerHost&&location.hostname!=='listen.fbcmcallentranslate.win'&&/^\/studio\/?$/.test(location.pathname));let token=null;
 const err=message=>{$('error').textContent=message||''};
 const req=async(path,body)=>{const response=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Error(data.error||'Connection failed.');return data};
 const wsUrl=()=>`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws?token=${encodeURIComponent(token)}`;
 const AC=window.AudioContext||window.webkitAudioContext;
 const createContext=()=>{if(!AC)throw Error('This browser does not support live audio.');return new AC()};
-const invitation=new URLSearchParams(location.hash.slice(1)).get('invite')||'';
 $(isHost?'studio':'listener').hidden=false;
-if(!isHost&&!invitation){$('listenLogin').hidden=true;$('listenInfo').textContent='Abre el enlace privado que te compartió la iglesia.';}
-async function login(e,role){e.preventDefault();err('');let btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const pw=$(role==='host'?'hostPassword':'listenPassword');const d=await req('/api/login',{role,password:pw.value,invite:invitation});pw.value='';token=d.token;$(role==='host'?'hostLogin':'listenLogin').hidden=true;$(role==='host'?'hostControls':'listenControls').hidden=false;if(role==='host')$('inviteLink').value=`${location.origin}/listen#invite=${d.invite}`;else $('listenInfo').textContent='Transmisión en vivo';}catch(e){err(e.message)}finally{btn.disabled=false}}
+async function login(e,role){e.preventDefault();err('');let btn=e.currentTarget.querySelector('button');btn.disabled=true;try{const pw=$(role==='host'?'hostPassword':'listenPassword');const d=await req('/api/login',{role,password:pw.value});pw.value='';token=d.token;$(role==='host'?'hostLogin':'listenLogin').hidden=true;$(role==='host'?'hostControls':'listenControls').hidden=false;if(role==='host')$('inviteLink').value=d.listenerUrl||'https://'+listenerHost+'/';else $('listenInfo').textContent='Transmisión en vivo';}catch(e){err(e.message)}finally{btn.disabled=false}}
 $('hostLogin').addEventListener('submit',e=>login(e,'host'));$('listenLogin').addEventListener('submit',e=>login(e,'listener'));
 $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText($('inviteLink').value);$('copyInvite').textContent='Copied';setTimeout(()=>$('copyInvite').textContent='Copy',1500)}catch{$('inviteLink').select();err('Copy the selected link manually.')}};
 let hostText='',listenerText='';
