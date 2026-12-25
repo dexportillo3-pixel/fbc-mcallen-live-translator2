@@ -11,29 +11,35 @@ const isConfigured=env=>Boolean(env.OPENAI_API_KEY&&env.STUDIO_PASSWORD?.length>
 const socketReady=s=>s?.readyState===1;
 const room=env=>env.ROOM.get(env.ROOM.idFromName('church-main'));
 const onlySameOrigin=req=>req.headers.get('Origin')===new URL(req.url).origin;
+const STUDIO_HOST='broadcast.fbcmcallentranslate.win';
+const LISTEN_HOST='fbcmcallentranslate.win';
+const OLD_LISTEN_HOST='listen.fbcmcallentranslate.win';
+const roleForHost=host=>host===STUDIO_HOST?'host':host===LISTEN_HOST||host===OLD_LISTEN_HOST?'listener':null;
 export default {async fetch(req,env){try{
- const u=new URL(req.url),p=u.pathname;
- if(p==='/api/status'&&req.method==='GET')return json({configured:isConfigured(env),version:'steady-voice-v3',voice:env.TRANSLATOR_MODE==='direct'?'adaptive':'cedar'});
+ const u=new URL(req.url),p=u.pathname,domainRole=roleForHost(u.hostname);
+ if(req.method==='GET'&&u.hostname===OLD_LISTEN_HOST&&/^\/(?:listen\/?)?$/.test(p))return new Response(null,{status:302,headers:{...headers,Location:'https://'+LISTEN_HOST+'/'}});
+ if(req.method==='GET'&&domainRole==='listener'&&/^\/studio\/?$/.test(p))return new Response(null,{status:302,headers:{...headers,Location:'https://'+STUDIO_HOST+'/'}});
+ if(req.method==='GET'&&domainRole==='host'&&/^\/listen\/?$/.test(p))return new Response(null,{status:302,headers:{...headers,Location:'https://'+LISTEN_HOST+'/'}});
+ if(p==='/api/status'&&req.method==='GET')return json({configured:isConfigured(env),version:'root-domain-v5',voice:env.TRANSLATOR_MODE==='direct'?'adaptive':'cedar'});
  if(p==='/api/login'&&req.method==='POST'){
   if(!onlySameOrigin(req))return error('Request denied.',403);
   if(!isConfigured(env))return error('The church has not finished configuring audio.',503);
   if(Number(req.headers.get('content-length'))>2048)return error('Invalid request.',400);
   const raw=await req.text();if(raw.length>2048)return error('Invalid request.',400);
   let d;try{d=JSON.parse(raw)}catch{return error('Invalid request.',400)};
-  const role=d.role==='host'?'host':d.role==='listener'?'listener':null;if(!role)return error('Invalid request.',400);
+  const role=d.role==='host'?'host':d.role==='listener'?'listener':null;if(!role)return error('Invalid request.',400);if(domainRole&&domainRole!==role)return error('Use the correct broadcast or listening website.',403);
   const expected=role==='host'?env.STUDIO_PASSWORD:env.ROOM_PASSWORD;
   const passOk=constantEqual(await hmac(env.STUDIO_PASSWORD,String(d.password||'')),await hmac(env.STUDIO_PASSWORD,expected));
-  const invite=await hmac(env.STUDIO_PASSWORD,'fbc-listener-invite-v1');
-  const good=passOk&&(role==='host'||constantEqual(d.invite,invite));
+  const good=passOk;
   const ip=await hmac(env.STUDIO_PASSWORD,req.headers.get('CF-Connecting-IP')||'local');
   const limited=await room(env).fetch('https://internal/check',{method:'POST',body:JSON.stringify({ip,good,role})});
   if(limited.status===429)return error('Too many attempts. Please try again in a few minutes.',429);
-  if(!good)return error(role==='host'?'Incorrect studio password.':'Invitación o contraseña incorrecta.',403);
-  const token=await makeToken(env.STUDIO_PASSWORD,role);return json({token,...(role==='host'?{invite}:{})});
+  if(!good)return error(role==='host'?'Incorrect studio password.':'Contraseña incorrecta.',403);
+  const token=await makeToken(env.STUDIO_PASSWORD,role);return json({token,...(role==='host'?{listenerUrl:'https://'+LISTEN_HOST+'/'}:{})});
  }
  if(p==='/ws'&&req.headers.get('Upgrade')?.toLowerCase()==='websocket'){
   if(!onlySameOrigin(req)||!isConfigured(env))return error('Unavailable.',403);
-  const token=u.searchParams.get('token')||'';const role=await tokenRole(env.STUDIO_PASSWORD,token);if(!role)return error('Access expired.',403);
+  const token=u.searchParams.get('token')||'';const role=await tokenRole(env.STUDIO_PASSWORD,token);if(!role)return error('Access expired.',403);if(domainRole&&domainRole!==role)return error('Access denied.',403);
   return room(env).fetch('https://internal/socket?role='+role+'&token='+encodeURIComponent(token),{headers:{Upgrade:'websocket'}});
  }
  if(p.startsWith('/api')||p==='/ws')return error('Not found.',404);
