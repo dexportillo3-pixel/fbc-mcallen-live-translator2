@@ -1,0 +1,17 @@
+FBC McAllen Live Translator — Steady Cedar voice update (v3)
+
+INSTALL (existing GitHub + Cloudflare project)
+1. Extract this ZIP and upload the public and src folders into the SAME GitHub repository and folder as your current wrangler.jsonc, replacing the matching files. Commit the changes.
+2. KEEP the existing wrangler.jsonc, Worker name, Cloudflare settings, current domain, Durable Object binding ROOM and all secrets. Do not upload your API key to GitHub.
+3. Allow Cloudflare to finish deploying. Reload the studio and the listener page on both devices.
+4. Start the broadcast. The studio should show "Cedar · steady Spanish voice". The listener opens the same private invite and taps Escuchar.
+5. Test a continuous sermon paragraph without pausing. Compare the rolling Spanish transcript to the audible translation. Speak quietly, then loudly. Leave enough time for the translated audio to finish before ending the broadcast. Make sure no incoming text or words are lost.
+
+HOW IT WORKS
+- An existing gpt-realtime-translate session receives a continuous 24 kHz microphone stream, now in 40 ms packets.
+- A second persistent gpt-realtime-2.1-mini session reads the translated Spanish transcript in short phrases using one voice: Cedar. It is instructed to read only the supplied translated text, in steady Latin American Spanish, without commentary or rushing. Native adaptive audio is suppressed, not mixed with this fixed voice.
+- A phrase starts at a punctuation boundary or after eight complete words; a 750 ms idle timer flushes the remaining tail. This is a heuristic for streaming text; occasionally it may divide a phrase awkwardly.
+- The phone never deletes buffered audio merely to catch up; playback stays at 1x. A compressor reduces loudness peaks. Some latency is inherent to translation and speech generation; backlog can grow if the speaker speaks faster than the voice can deliver. Captions can run ahead of the spoken output. Network disconnections, session failure, or manually ending a broadcast may still interrupt audio.
+- A second model produces additional API usage charges. Both models must be enabled for the current OpenAI project. No new key is normally needed.
+- If the fixed voice does not connect or you prefer the original fastest adaptive mode, set a plain-text Cloudflare runtime variable TRANSLATOR_MODE with value direct and redeploy. Remove that variable or change it to fixed to restore Cedar. Never switch mid-broadcast. This fallback still has the improved phone playback.
+- Current model behavior, latency, exact read-aloud fidelity, and phone volume should be verified on a live test. Node tests cover simulated protocol, permissions, queue order, no mixed voice, and uncut phone playback; they do not call OpenAI or connect two real devices.
