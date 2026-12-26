@@ -12,8 +12,9 @@ $('copyInvite').onclick=async()=>{try{await navigator.clipboard.writeText($('inv
 let hostText='',listenerText='';
 function transcript(which,delta,reset=false){const node=$(which==='host'?'studioText':'spanishText');let value=which==='host'?hostText:listenerText;value=reset?'':(value+delta).slice(-2400);if(which==='host')hostText=value;else listenerText=value;node.textContent=value|| (which==='host'?'Translation will appear here.':'La traducción aparecerá aquí.');node.classList.toggle('empty',!value);node.scrollTop=node.scrollHeight;}
 let host={ws:null,mic:null,ctx:null,nodes:[],busy:false,running:false,serial:0,meter:0,timeout:null};
+const voiceLabel=v=>v==='destello'?'Destello · Mexican Spanish (beta)':v==='adaptive'?'Adaptive voice':'Cedar · steady Spanish voice';
 function hostStatus(s){$('hostStatus').textContent=s}
-function hostButtons(){$('broadcast').textContent=host.running?'End broadcast':host.busy?'Cancel connection':'Start broadcast';$('broadcast').classList.toggle('active',host.running||host.busy)}
+function hostButtons(){$('engine').disabled=host.running||host.busy;$('broadcast').textContent=host.running?'End broadcast':host.busy?'Cancel connection':'Start broadcast';$('broadcast').classList.toggle('active',host.running||host.busy)}
 function endHost(reason='Broadcast ended.'){
  host.serial++;host.running=false;host.busy=false;const ws=host.ws;host.ws=null;try{if(ws?.readyState===WebSocket.OPEN)ws.send('stop');ws?.close()}catch{}
  host.mic?.getTracks().forEach(t=>t.stop());host.mic=null;for(const n of host.nodes)try{n.disconnect()}catch{}host.nodes=[];clearTimeout(host.timeout);host.timeout=null;
@@ -34,13 +35,13 @@ async function startHost(){
   s.onclose=()=>{if(serial===host.serial)endHost('Audio relay disconnected. Start again.')};s.onerror=()=>{if(serial===host.serial)endHost('Audio relay connection failed. Start again.')};
   capture.port.onmessage=ev=>{if(serial===host.serial&&host.running&&s.readyState===WebSocket.OPEN){if(s.bufferedAmount>480000){endHost('Network cannot keep up. Broadcast stopped rather than skipping speech. Start again.');return;}s.send(ev.data);if(s.bufferedAmount>96000)hostStatus('Network congestion: audio is queued.')}};
   s.onmessage=e=>{if(serial!==host.serial||typeof e.data!=='string')return;try{const m=JSON.parse(e.data);
-   if(m.type==='ready'){clearTimeout(host.timeout);host.running=true;host.busy=false;hostStatus('LIVE · '+(m.voice==='adaptive'?'Adaptive voice':'Cedar · steady Spanish voice'));hostButtons()}
+   if(m.type==='ready'){clearTimeout(host.timeout);host.running=true;host.busy=false;hostStatus('LIVE · '+voiceLabel(m.voice));hostButtons()}
    else if(m.type==='status')$('listenerCount').textContent=m.listeners+' listener'+(m.listeners===1?'':'s');
    else if(m.type==='transcript')transcript('host',m.delta);
-   else if(m.type==='telemetry'){$('relayMeter').textContent='Microphone sent: '+(m.inputBytes/48000).toFixed(1)+' s · Spanish audio: '+(m.outputBytes/48000).toFixed(1)+' s';if(host.running&&m.outputBytes>0)hostStatus('LIVE · '+(m.voice==='adaptive'?'Adaptive voice':'Cedar · steady voice')+(m.queuedPhrases>3?' · '+m.queuedPhrases+' phrases waiting':' · broadcasting'));}
+   else if(m.type==='telemetry'){$('relayMeter').textContent='Microphone sent: '+(m.inputBytes/48000).toFixed(1)+' s · Spanish audio: '+(m.outputBytes/48000).toFixed(1)+' s'+(Number.isFinite(m.firstOutputMs)?' · First input to audio: '+(m.firstOutputMs/1000).toFixed(2)+' s':'');if(host.running&&m.outputBytes>0)hostStatus('LIVE · '+voiceLabel(m.voice)+(m.queuedPhrases>3?' · '+m.queuedPhrases+' phrases waiting':' · broadcasting'));}
    else if(m.type==='error')endHost(m.message||'Interpreter error');else if(m.type==='ended')endHost('Broadcast ended.');
   }catch{}};
-  host.timeout=setTimeout(()=>{if(serial===host.serial&&!host.running)endHost('Interpreter did not become ready. Try again.')},35000);s.send('start');
+  host.timeout=setTimeout(()=>{if(serial===host.serial&&!host.running)endHost('Interpreter did not become ready. Try again.')},35000);s.send($('engine').value==='destello'?'start:destello':'start:fixed');
  }catch(e){if(serial===host.serial)endHost(e?.message||'Unable to start broadcast.')}}
 $('broadcast').onclick=()=>host.running||host.busy?endHost():startHost();
 let listen={ws:null,ctx:null,compressor:null,level:null,active:false,live:false,next:0,sources:new Set(),serial:0,retry:null,opening:false,packets:0,seconds:0,played:0,chain:Promise.resolve()};
